@@ -24,7 +24,11 @@ import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(process.argv[2] || fileURLToPath(new URL('..', import.meta.url)));
-const REPORT = path.join(ROOT, 'tests', 'last-report.txt');
+// The report goes to the checked folder's tests/; a folder without tests/ (the live repo before its first
+// release) gets it next to this script, so the check never leaves a stray file there.
+const REPORT = fs.existsSync(path.join(ROOT, 'tests'))
+  ? path.join(ROOT, 'tests', 'last-report.txt')
+  : fileURLToPath(new URL('./last-report-' + path.basename(ROOT).replace(/\W+/g, '-') + '.txt', import.meta.url));
 const LANG_CHECK = process.env.LANG_CHECK || 'D:/Web Development/Solve Phantasma web page development/tests/lang-check.mjs';
 const PORT = 8124;          // the website's check uses 8123 / 9339, so both can run at once
 const DEBUG_PORT = 9340;
@@ -180,6 +184,7 @@ function allPages() {
 }
 
 function textChecks(problems, notes) {
+  const hasMark = fs.existsSync(path.join(ROOT, 'test-site.js'));
   const versions = new Map();   // local file -> Map(?v= value -> pages)
   for (const page of allPages()) {
     const html = fs.readFileSync(path.join(ROOT, page), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
@@ -212,7 +217,9 @@ function textChecks(problems, notes) {
     }
     if (oldLinks) notes.push(`${page}: ${oldLinks} link(s) to solvephantasma.com (MKT-15 removes them)`);
     if (!FORWARDS.includes(page) && !/test-site\.js/.test(html)) {
-      if (PAGES.includes(page)) problems.push(`${page}: does not load test-site.js (the TEST SITE mark)`);
+      // the live repo has no test-site.js until its first release from the test repo: a note there
+      if (PAGES.includes(page) && hasMark) problems.push(`${page}: does not load test-site.js (the TEST SITE mark)`);
+      else if (!hasMark) notes.push(`${page}: no test-site.js in this folder yet (comes with the first release from the test repo)`);
       else notes.push(`${page}: does not load test-site.js yet (the app adds <script src="../test-site.js" defer></script>)`);
     }
   }
@@ -308,13 +315,12 @@ try {
 const secs = Math.round((Date.now() - started) / 1000);
 const what = `${PAGES.length} pages × ${SIZES.length} sizes + ${allPages().length} pages read + ${pairs} English/Georgian pair(s)`;
 const summary = problems.length
-  ? `Marketplenum site check: ${problems.length} problem(s) — ${what} (${secs} s) — see tests/last-report.txt`
+  ? `Marketplenum site check: ${problems.length} problem(s) — ${what} (${secs} s) — see ${REPORT}`
   : `Marketplenum site check: all fine — ${what} (${secs} s)`;
-fs.mkdirSync(path.dirname(REPORT), { recursive: true });
 fs.writeFileSync(REPORT, [summary, 'Folder: ' + ROOT, '', ...problems.map(p => '- ' + p), '',
   'Notes (not problems):', ...(notes.length ? notes.map(n => '  ' + n) : ['  none']), '',
   'Measured at 1535 px:', ...lines.map(l => '  ' + l), ''].join('\n'));
 console.log(summary);
 problems.slice(0, 12).forEach(p => console.log('  - ' + p));
-if (notes.length) console.log(`  (${notes.length} note(s) in tests/last-report.txt)`);
+if (notes.length) console.log(`  (${notes.length} note(s) in ${REPORT})`);
 process.exit(problems.length ? 1 : 0);
