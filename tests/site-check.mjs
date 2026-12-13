@@ -35,9 +35,9 @@ const DEBUG_PORT = 9340;
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 // The site's own public pages (signed out). The apps need a login: they get the text checks (part 2).
-const PAGES = ['index.html', 'index.ka.html', 'account.html'];
+const PAGES = ['index.html', 'index.ka.html', 'account.html', 'services.html', 'services.ka.html'];
 // Pages that only forward elsewhere carry no test-site.js.
-const FORWARDS = ['services.html', 'admin.html'];
+const FORWARDS = ['admin.html'];
 const SIZES = [
   { name: 'laptop 1535', width: 1535, height: 864, standard: true },
   { name: 'desktop 1920', width: 1920, height: 1080 },
